@@ -62,42 +62,63 @@ select[aria-invalid=true]{border-color:var(--red)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
 <script>
 {
-const {createElement: h, useState, useEffect, useRef, useCallback} = React;
+const {createElement: h, useState, useEffect, useRef} = React;
+
+/* ---------- Drawing rules ---------- */
 const PEOPLE = ['Joey', 'Josiah', 'Liv', 'Sarah', 'Michelle', 'Chris'];
 const ENTRY = ['Josiah', 'Joey', 'Liv', 'Sarah'];
-const API = location.hostname.endsWith('proffitmarketing.com') ? 'https://proffitmarketing-5b85.vercel.app/api/secret-santa' : '/api/secret-santa';
+const bit = n => 1 << PEOPLE.indexOf(n);
+const size = m => PEOPLE.filter(n => m & bit(n)).length;
+const coin = () => crypto.getRandomValues(new Uint8Array(1))[0] & 1;
 
-/* ---------- This phone's keys (never anyone's assignment) ---------- */
+// The two unpicked names go to Michelle and Chris; nobody can draw themselves.
+function drawFinalTwo(used) {
+  const [a, b] = PEOPLE.filter(n => !(used & bit(n)));
+  const orders = [[a, b], [b, a]].filter(o => o[0] !== 'Michelle' && o[1] !== 'Chris');
+  return orders.length === 2 ? orders[coin()] : orders[0];
+}
+function checkPick(me, pick, used) {
+  if (!PEOPLE.includes(pick)) return 'Choose the name on your slip first.';
+  if (pick === me) return 'You can’t be your own Secret Santa. Choose the name on your slip.';
+  if (used & bit(pick)) return 'That name can’t be accepted. Check your slip and try again. If it’s right, ask Josiah to start the drawing over.';
+  return '';
+}
+
+/* ---------- Links ----------
+   A link to the next person holds only which names are taken, never who took them.
+   Michelle's and Chris's links each hold only their own name. Contents are scrambled
+   to stop casual peeking; this is not encryption. */
+const stream = (seed, n) => { let x = 2166136261; const out = [];
+  for (const b of seed) x = Math.imul(x ^ b, 16777619);
+  for (let i = 0; i < n; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; out.push((x >>> 8) & 255); }
+  return out; };
+const sum = (a, b) => (a * 31 + b * 7 + 90) & 255;
+function pack(step, value) {
+  const seed = [...crypto.getRandomValues(new Uint8Array(9))], body = [step, value, sum(step, value)], k = stream(seed, 3);
+  return btoa(String.fromCharCode(...seed, ...body.map((b, i) => b ^ k[i]))).replace(/\+/g, '-').replace(/\//g, '_');
+}
+function unpack(code) {
+  try {
+    const raw = Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    if (raw.length !== 12) return null;
+    const k = stream(raw.slice(0, 9), 3), [step, value, check] = raw.slice(9).map((b, i) => b ^ k[i]);
+    if (check !== sum(step, value)) return null;
+    if (step >= 1 && step <= 3) return value < 64 && size(value) === step ? {me: ENTRY[step], step, used: value} : null;
+    const me = {4: 'Michelle', 5: 'Chris'}[step];
+    return me && PEOPLE[value] && PEOPLE[value] !== me ? {me, recipient: PEOPLE[value]} : null;
+  } catch { return null; }
+}
+const HOME = {me: 'Josiah', step: 0, used: 0};
+const codeInLink = () => location.hash.slice(1);
+const linkTo = code => location.origin + location.pathname + '#' + code;
+
+/* ---------- What this phone already sent (so a refresh never re-asks or redraws) ---------- */
 const memory = {};
 const store = {
-  get(k) { try { return localStorage.getItem('santa:' + k) ?? memory[k] ?? null; } catch { return memory[k] ?? null; } },
-  set(k, v) { memory[k] = v; try { localStorage.setItem('santa:' + k, v); } catch {} },
+  get(k) { try { return JSON.parse(localStorage.getItem('santa2:' + k)) || memory[k] || null; } catch { return memory[k] || null; } },
+  set(k, v) { memory[k] = v; try { localStorage.setItem('santa2:' + k, JSON.stringify(v)); } catch {} },
+  drop(k) { delete memory[k]; try { localStorage.removeItem('santa2:' + k); } catch {} },
 };
-const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-const keyFor = k => { let v = store.get(k); if (!v) store.set(k, v = newKey()); return v; };
-const gameInLink = () => (location.hash.match(/^#([a-f0-9]{18})$/) || [])[1] || null;
-
-async function api(action, data) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
-  try {
-    const r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action, ...data}), signal: ctl.signal});
-    return await r.json();
-  } catch { return {error: 'offline'}; }
-  finally { clearTimeout(timer); }
-}
-const ERRORS = {
-  offline: 'Couldn’t connect. Check your signal and try again.',
-  setup: 'Saving isn’t switched on yet. Check back soon.',
-  claimed: 'Someone already joined with that name. If that wasn’t you, ask whoever sent the link to free it up.',
-  notyou: 'This phone is no longer linked to that name. Reload the page to join again.',
-  self: 'You can’t be your own Secret Santa. Choose the name on your slip.',
-  refused: 'That name can’t be accepted. Check your slip and try again. If it’s right, ask whoever sent the link to start the drawing over.',
-  finished: 'That person has already finished, so their name can’t be freed.',
-  nogame: 'This drawing no longer exists. Ask for a new link.',
-  busy: 'Too many drawings were made today. Try again tomorrow.',
-};
-const explain = e => ERRORS[e] || 'Something went wrong. Please try again.';
-const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
 /* ---------- Picture ---------- */
 const tree = (x, y, s, fill, k) => h('path', {key: k, fill, transform: `translate(${x} ${y}) scale(${s})`,
@@ -138,148 +159,100 @@ const Saved = () => h('p', {className: 'ok', role: 'status'},
   h('svg', {width: 24, height: 24, viewBox: '0 0 24 24', 'aria-hidden': true}, h('circle', {cx: 12, cy: 12, r: 12, fill: '#165540'}), h('path', {d: 'M7 12.5l3.5 3.5L17 9', fill: 'none', stroke: '#fff', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round'})),
   'Got it! Assignment saved.');
 
-function Entry({me, busy, err, clearErr, onSave}) {
-  const [pick, setPick] = useState(''), [local, setLocal] = useState('');
-  const msg = local || err;
+function Entry({me, used, onSave}) {
+  const [pick, setPick] = useState(''), [err, setErr] = useState('');
   const submit = e => {
     e.preventDefault();
-    if (!PEOPLE.includes(pick)) return setLocal('Choose the name on your slip first.');
-    if (pick === me) return setLocal(ERRORS.self);
-    onSave(pick); setPick('');
+    const bad = checkPick(me, pick, used);
+    if (!bad) return onSave(pick);
+    setErr(bad); setPick('');
   };
   return h('form', {onSubmit: submit, autoComplete: 'off', noValidate: true, style: {display: 'grid', gap: 16}},
     h('div', null,
       h('label', {htmlFor: 'pick'}, 'Who did you draw?'),
-      h('select', {id: 'pick', value: pick, disabled: busy, autoComplete: 'off', 'aria-invalid': !!msg, 'aria-describedby': 'err', onChange: e => { setPick(e.target.value); setLocal(''); clearErr(); }},
+      h('select', {id: 'pick', value: pick, autoComplete: 'off', 'aria-invalid': !!err, 'aria-describedby': 'err', onChange: e => { setPick(e.target.value); setErr(''); }},
         h('option', {value: '', disabled: true}, 'Choose a name'),
         PEOPLE.map(n => h('option', {key: n, value: n, disabled: n === me}, n === me ? n + ' (you)' : n)))),
-    h(Err, {id: 'err'}, msg),
+    h(Err, {id: 'err'}, err),
     h('p', {style: {fontSize: 16}}, 'You can’t change this after you submit.'),
-    h('button', {type: 'submit', className: 'go', disabled: busy}, busy ? 'Saving…' : 'Submit Assignment'));
+    h('button', {type: 'submit', className: 'go'}, 'Submit Assignment'));
+}
+
+function Send({to, code}) {
+  const [note, setNote] = useState('');
+  const url = linkTo(code);
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setNote('Copied! Paste it in a text to ' + to + '.'); } catch { setNote(url); } };
+  const share = () => navigator.share({text: to + ', you’re up for Secret Santa! This link is just for you:', url}).catch(() => {});
+  return h('div', {style: {display: 'grid', gap: 8}},
+    h(Go, {onClick: navigator.share ? share : copy}, (navigator.share ? 'Send ' : 'Copy ') + to + '’s link'),
+    navigator.share && h(Quiet, {onClick: copy}, 'Copy ' + to + '’s link instead'),
+    note && h('p', {role: 'status', className: note === url ? 'link' : '', style: {fontSize: 16}}, note));
 }
 
 function App() {
-  const [game, setGame] = useState(gameInLink);
-  const [st, setSt] = useState(null);          // what the server says: who joined, who we're waiting on
-  const [view, setView] = useState('main');    // main | share | options | reset
-  const [asName, setAsName] = useState(null);  // "Are you Liv?"
-  const [name, setName] = useState(null);      // revealed recipient, in memory only
-  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [copied, setCopied] = useState(false);
-  const lock = useRef(0), live = useRef(true);
+  const [code, setCode] = useState(codeInLink);
+  const [sent, setSent] = useState(() => store.get(codeInLink() || 'home'));  // [[name, code], ...] this phone has to pass on
+  const [view, setView] = useState('main');                                  // main | entry | reset
+  const [shown, setShown] = useState(false);
+  const lock = useRef(0);
+  const tap = (fn, wait = 500) => () => { if (Date.now() < lock.current) return; lock.current = Date.now() + wait; fn(); };
 
-  const refresh = useCallback(async () => {
-    if (!game) return;
-    const r = await api('status', {game, token: keyFor(game), admin: store.get('admin:' + game) || ''});
-    if (live.current) setSt(old => r.error && old && !old.error && r.error === 'offline' ? old : r);
-  }, [game]);
-
-  useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => {
-    const onHash = () => { setSt(null); setName(null); setView('main'); setGame(gameInLink()); };
-    const vis = () => { if (document.hidden) setName(null); else refresh(); };
-    const t = setInterval(() => { if (!document.hidden) refresh(); }, 12000);
-    addEventListener('hashchange', onHash); document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(t); removeEventListener('hashchange', onHash); document.removeEventListener('visibilitychange', vis); };
-  }, [refresh]);
+    const onHash = () => { const c = codeInLink(); setShown(false); setView('main'); setCode(c); setSent(store.get(c || 'home')); };
+    const hide = () => { if (document.hidden) setShown(false); };
+    addEventListener('hashchange', onHash); addEventListener('pagehide', hide); document.addEventListener('visibilitychange', hide);
+    return () => { removeEventListener('hashchange', onHash); removeEventListener('pagehide', hide); document.removeEventListener('visibilitychange', hide); };
+  }, []);
 
-  // Ignores accidental double taps that would land on the next screen's button.
-  const tap = (fn, wait = 450) => () => { if (Date.now() < lock.current) return; lock.current = Date.now() + wait; fn(); };
-  const go = v => tap(() => { setErr(''); setName(null); setView(v); refresh(); });
-  async function run(action, data, done) {
-    if (busy) return;
-    setBusy(true); setErr('');
-    const r = await api(action, {game, ...data});
-    if (r.error && r.error !== 'already') setErr(explain(r.error)); else await done(r);
-    setBusy(false); lock.current = Date.now() + 450;
-  }
+  const here = code ? unpack(code) : HOME;
+  const madeHere = code && store.get('made:' + code);
 
-  const create = () => { const k = newKey(); run('create', {token: k}, r => {
-    store.set('admin:' + r.game, k);
-    history.replaceState(null, '', '#' + r.game);
-    setSt(null); setView('share'); setGame(r.game);
-  }); };
-  const join = () => run('claim', {name: asName, token: keyFor(game)}, async () => { await refresh(); setAsName(null); });
-  const submit = pick => run('pick', {name: st.me, token: keyFor(game), pick}, refresh);
-  const reveal = () => run('reveal', {name: st.me, token: keyFor(game)}, r => setName(r.recipient));
-  const url = location.origin + location.pathname + '#' + game;
-  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setErr('Couldn’t copy. Press and hold the link to copy it.'); } };
+  const save = pick => {
+    lock.current = Date.now() + 700;
+    const used = here.used | bit(pick), step = here.step + 1;
+    let out;
+    if (step < 4) out = [[ENTRY[step], pack(step, used)]];
+    else { const [m, c] = drawFinalTwo(used); out = [['Michelle', pack(4, PEOPLE.indexOf(m))], ['Chris', pack(5, PEOPLE.indexOf(c))]]; }
+    out.forEach(([, c]) => store.set('made:' + c, true));
+    store.set(code || 'home', out);
+    setSent(out); setView('main');
+  };
 
   let body, count = 0, slip = null, dropping = false, foot = null;
-  const me = st && st.me, waiting = (st && st.waiting) || [], done = 4 - waiting.length;
-
-  if (!game) {
-    count = 5;
-    body = h(Screen, {key: 'home', title: 'Secret Santa Reveal'},
-      h('p', null, 'Start a drawing, then send everyone the same link.'),
-      h(Err, null, err),
-      h(Go, {onClick: tap(create), disabled: busy}, busy ? 'One moment…' : 'Create our drawing'));
-  } else if (!st) {
-    count = 5;
-    body = h(Screen, {key: 'load', title: 'Secret Santa Reveal'}, h('p', null, 'One moment…'));
-  } else if (st.error) {
-    body = h(Screen, {key: 'bad', title: st.error === 'nogame' ? 'Drawing not found' : 'Hang tight'},
-      h('p', null, explain(st.error)), h(Go, {alt: true, onClick: tap(refresh)}, 'Try again'));
-  } else if (view === 'share') {
-    count = 5;
-    body = h(Screen, {key: 'share', title: 'Send this to everyone'},
-      h('p', null, 'All six of you use the same link. Each person taps their own name.'),
-      h('div', {className: 'link'}, url), h(Err, null, err),
-      navigator.share && h(Go, {onClick: tap(() => navigator.share({title: 'Secret Santa Reveal', url}).catch(() => {}))}, 'Share link'),
-      h(Go, {alt: !!navigator.share, onClick: copy}, copied ? 'Copied!' : 'Copy link'),
-      h(Quiet, {onClick: go('main')}, 'Continue to my turn'));
-  } else if (view === 'options') {
-    const free = st.joined.filter(n => n !== me);
-    body = h(Screen, {key: 'options', title: 'Organizer options'},
-      h(Err, null, err),
-      h(Go, {alt: true, onClick: go('share')}, 'Show the link'),
-      free.length > 0 && h('p', null, 'Did someone tap the wrong name or switch phones? Tap a name to free it.'),
-      free.length > 0 && h('div', {className: 'who'}, free.map(n => h('button', {key: n, type: 'button', disabled: busy, onClick: tap(() => run('free', {name: n, admin: store.get('admin:' + game)}, refresh))}, n))),
-      h(Quiet, {onClick: go('reset')}, 'Start the drawing over'),
-      h(Quiet, {onClick: go('main')}, 'Back'));
+  if (!here) {
+    body = h(Screen, {key: 'bad', title: 'That link looks cut off'}, h('p', null, 'Go back to the text and tap the whole link, or ask for it to be sent again.'));
+  } else if (madeHere) {
+    count = here.recipient ? 2 : here.step;
+    body = h(Screen, {key: 'notyou', title: 'This link is for ' + here.me}, h('p', null, 'You made this one, so it won’t open on your phone. Send it to ' + here.me + '.'), h(Send, {to: here.me, code}));
   } else if (view === 'reset') {
     body = h(Screen, {key: 'reset', title: 'Start over?'},
-      h('p', null, 'This erases every assignment for everyone. All six people will need to open the same link and join again.'),
-      h(Err, null, err),
-      h(Go, {alt: true, onClick: go('main')}, 'Keep going'),
-      h(Quiet, {disabled: busy, onClick: tap(() => run('reset', {admin: store.get('admin:' + game)}, async () => { setName(null); await refresh(); setView('main'); }))}, 'Yes, erase everything'));
-  } else if (!me && asName) {
+      h('p', null, 'Everyone will have to enter their pick again using new links. Tell them to ignore the old ones.'),
+      h(Go, {alt: true, onClick: tap(() => setView('main'))}, 'Keep going'),
+      h(Quiet, {onClick: tap(() => { store.drop('home'); setSent(null); setView('main'); })}, 'Yes, start over'));
+  } else if (here.recipient) {
+    count = shown ? 1 : 2;
+    if (shown) slip = h('div', {className: 'slip', role: 'status'}, h('p', null, 'You’re the Secret Santa for'), h('div', {className: 'name'}, here.recipient));
+    body = shown
+      ? h(Screen, {key: 'shown', title: 'Keep it secret!'}, h('p', null, 'Forget later? Just open your link again.'), h(Go, {alt: true, onClick: tap(() => setShown(false))}, 'Hide name'))
+      : h(Screen, {key: 'ready', title: here.me + ', it’s your turn!'}, h('p', null, 'Make sure nobody else can see the screen.'), h(Go, {onClick: tap(() => setShown(true))}, 'Reveal My Secret Santa'));
+  } else if (sent) {
+    const last = sent.length === 2;
+    count = last ? 2 : here.step + 1; dropping = !last;
+    body = h(Screen, {key: 'sent', title: last ? 'The final two assignments are ready!' : 'Now pass it to ' + sent[0][0]},
+      h(Saved),
+      h('p', null, last ? 'Text Michelle and Chris their own links. Don’t mix them up!' : 'Text this link to ' + sent[0][0] + ' only, not the group chat.'),
+      sent.map(([to, c]) => h(Send, {key: c, to, code: c})));
+    if (!code) foot = h('div', {className: 'foot'}, h(Quiet, {onClick: tap(() => setView('reset'))}, 'Start over'));
+  } else if (!code && view !== 'entry') {
     count = 5;
-    body = h(Screen, {key: 'sure', title: 'Are you ' + asName + '?'},
-      h('p', null, 'This phone will be linked to your name, so only you can see your screen.'),
-      h(Err, null, err),
-      h(Go, {onClick: tap(join), disabled: busy}, busy ? 'Joining…' : 'Yes, I’m ' + asName),
-      h(Quiet, {onClick: tap(() => { setErr(''); setAsName(null); })}, 'Go back'));
-  } else if (!me) {
-    count = 5;
-    body = h(Screen, {key: 'who', title: 'Secret Santa Reveal'},
-      h('p', null, 'Let’s finish the Christmas drawing. Who are you?'),
-      h('div', {className: 'who'}, PEOPLE.map(n => { const j = st.joined.includes(n);
-        return h('button', {key: n, type: 'button', disabled: j, onClick: tap(() => { setErr(''); setAsName(n); })}, j ? n + ' (joined)' : n); })));
-  } else if (ENTRY.includes(me) && !st.sent) {
-    count = done;
-    body = h(Screen, {key: 'entry', title: me + ', you’re up!'}, h(Entry, {me, busy, err, clearErr: () => setErr(''), onSave: submit}));
-  } else if (ENTRY.includes(me)) {
-    count = waiting.length ? done : 2; dropping = waiting.length > 0;
-    body = h(Screen, {key: 'sent', title: 'You’re all set, ' + me + '!'}, h(Saved),
-      h('p', {'aria-live': 'polite'}, waiting.length ? 'Still waiting on ' + list(waiting) + '.' : 'All four picks are in. Michelle and Chris can open the link to see their names.'));
-  } else if (waiting.length) {
-    count = done;
-    body = h(Screen, {key: 'wait', title: 'Almost, ' + me + '!'},
-      h('p', {'aria-live': 'polite'}, 'Your name will be ready once everyone has entered their pick. Still waiting on ' + list(waiting) + '.'),
-      h('p', null, 'This page updates by itself, or you can come back to the same link later.'));
-  } else if (name) {
-    count = 1;
-    slip = h('div', {className: 'slip', role: 'status'}, h('p', null, 'You’re the Secret Santa for'), h('div', {className: 'name'}, name));
-    body = h(Screen, {key: 'shown', title: 'Keep it secret!'},
-      h('p', null, 'Forget later? Open the link again on this phone.'),
-      h(Go, {alt: true, onClick: tap(() => setName(null))}, 'Hide name'));
+    body = h(Screen, {key: 'home', title: 'Secret Santa Reveal'},
+      h('p', null, 'Let’s finish the Christmas drawing.'),
+      h(Go, {onClick: tap(() => setView('entry'))}, 'Start'),
+      h('p', {style: {fontSize: 16}}, 'Josiah goes first. Everyone else, open the link you were texted.'));
   } else {
-    count = 2;
-    body = h(Screen, {key: 'ready', title: me + ', it’s your turn!'},
-      h('p', null, 'Make sure nobody else can see the screen.'), h(Err, null, err),
-      h(Go, {onClick: tap(reveal), disabled: busy}, 'Reveal My Secret Santa'));
+    count = here.step;
+    body = h(Screen, {key: 'entry', title: here.me + ', you’re up!'}, h(Entry, {key: code, me: here.me, used: here.used, onSave: save}));
   }
-  if (game && st && st.admin && view === 'main' && !asName) foot = h('div', {className: 'foot'}, h(Quiet, {onClick: go('options')}, 'Organizer options'));
 
   return h('div', {className: 'app'},
     h('div', {className: 'scene'}, h(Forest), h(Bowl, {count, dropping}), slip),
