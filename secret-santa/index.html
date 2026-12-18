@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Secret Santa Reveal</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d3b2a">
+<meta name="format-detection" content="telephone=no">
+<meta property="og:title" content="Secret Santa Reveal">
+<meta property="og:description" content="Let’s finish the Christmas drawing.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Nunito+Sans:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--green:#0d3b2a;--pine:#165540;--red:#b3202c;--deep:#861520;--cream:#fdf6e3;--gold:#e0b04a;--ink:#12352a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--green);color:var(--ink);font:400 18px/1.5 "Nunito Sans",-apple-system,system-ui,sans-serif;overflow-x:hidden;-webkit-text-size-adjust:100%}
+h1,.name{font-family:"Berkshire Swash",Georgia,serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(33px,9.4vw,46px)}h1:focus{outline:none}
+p{margin:0}
+#root,.app{min-height:100%}#root{height:100%}
+.app{display:flex;flex-direction:column;position:relative;overflow:hidden}
+.scene{flex:1 1 300px;min-height:270px;position:relative;display:flex;align-items:flex-end;justify-content:center}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%}
+.scene>.bowl{inset:auto;bottom:-26px;width:min(78vw,330px);height:auto;z-index:2;overflow:visible}
+.snow{position:relative;z-index:1;background:var(--cream);padding:46px 22px calc(18px + env(safe-area-inset-bottom,0px));text-align:center}
+.snow::before{content:"";position:absolute;left:-12%;right:-12%;top:-34px;height:70px;background:var(--cream);border-radius:50%}
+.in{position:relative;max-width:420px;margin:auto;display:grid;gap:16px;min-height:246px;align-content:start;animation:in .45s cubic-bezier(.2,.8,.3,1) both}
+button,select{font:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.go{width:100%;min-height:60px;border:0;border-radius:16px;background:var(--red);color:#fff;font-weight:800;font-size:20px;box-shadow:0 5px 0 var(--deep);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
+.alt{background:var(--green);box-shadow:0 5px 0 #062218}
+.quiet{justify-self:center;min-height:44px;padding:0 18px;border:0;background:none;color:#47665a;font-size:16px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+label{display:block;font-weight:800;text-align:left;margin-bottom:6px}
+select{width:100%;height:60px;padding:0 48px 0 18px;border:2px solid var(--green);border-radius:16px;color:var(--ink);font-size:20px;font-weight:600;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23b3202c' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 18px center/16px}
+select[aria-invalid=true]{border-color:var(--red)}
+.err{color:var(--deep);font-weight:600;font-size:16px;line-height:1.4;text-align:left}
+.ok{display:flex;gap:9px;align-items:center;justify-content:center;font-weight:800;color:var(--pine)}
+.slip{position:absolute;z-index:4;bottom:24%;width:min(80vw,330px);padding:22px 16px 26px;background:#fffdf6;text-align:center;border-radius:4px;box-shadow:0 14px 0 -4px rgba(0,0,0,.22);border:2px solid var(--gold);animation:unfold .7s cubic-bezier(.2,1.2,.4,1) both;-webkit-user-select:none;user-select:none}
+.slip .name{font-size:clamp(50px,15vw,66px);color:var(--red)}
+.drop{animation:drop .7s cubic-bezier(.4,0,.5,1) both}
+.flake{animation:fall linear infinite}
+@keyframes in{from{opacity:0;transform:translateY(18px)}}
+@keyframes drop{from{transform:translateY(-190px)}}
+@keyframes unfold{from{transform:translateY(90px) scale(.5,.08)}}
+@keyframes fall{from{transform:translateY(-60px)}to{transform:translateY(660px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.who button{min-height:58px;border:2px solid var(--green);border-radius:16px;background:#fff;color:var(--ink);font-weight:800;font-size:19px;cursor:pointer}
+.who button:disabled{border-color:#c9c2ad;background:none;color:#6b7a72;font-weight:600;font-size:16px;cursor:default}
+.link{padding:12px 14px;border:2px solid var(--green);border-radius:14px;background:#fff;font-size:15px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.foot{position:relative;display:grid;margin-top:10px}
+.go:disabled{opacity:.6}
+</style>
+</head>
+<body>
+<div id="root"><div class="app"><div class="scene"></div><main class="snow"><div class="in"><h1>Secret Santa Reveal</h1><p>One moment…</p><noscript>This page needs JavaScript turned on.</noscript></div></main></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+{
+const {createElement: h, useState, useEffect, useRef, useCallback} = React;
+const PEOPLE = ['Joey', 'Josiah', 'Liv', 'Sarah', 'Michelle', 'Chris'];
+const ENTRY = ['Josiah', 'Joey', 'Liv', 'Sarah'];
+const API = location.hostname.endsWith('proffitmarketing.com') ? 'https://proffitmarketing-5b85.vercel.app/api/secret-santa' : '/api/secret-santa';
+
+/* ---------- This phone's keys (never anyone's assignment) ---------- */
+const memory = {};
+const store = {
+  get(k) { try { return localStorage.getItem('santa:' + k) ?? memory[k] ?? null; } catch { return memory[k] ?? null; } },
+  set(k, v) { memory[k] = v; try { localStorage.setItem('santa:' + k, v); } catch {} },
+};
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+const keyFor = k => { let v = store.get(k); if (!v) store.set(k, v = newKey()); return v; };
+const gameInLink = () => (location.hash.match(/^#([a-f0-9]{18})$/) || [])[1] || null;
+
+async function api(action, data) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action, ...data}), signal: ctl.signal});
+    return await r.json();
+  } catch { return {error: 'offline'}; }
+  finally { clearTimeout(timer); }
+}
+const ERRORS = {
+  offline: 'Couldn’t connect. Check your signal and try again.',
+  setup: 'Saving isn’t switched on yet. Check back soon.',
+  claimed: 'Someone already joined with that name. If that wasn’t you, ask whoever sent the link to free it up.',
+  notyou: 'This phone is no longer linked to that name. Reload the page to join again.',
+  self: 'You can’t be your own Secret Santa. Choose the name on your slip.',
+  refused: 'That name can’t be accepted. Check your slip and try again. If it’s right, ask whoever sent the link to start the drawing over.',
+  finished: 'That person has already finished, so their name can’t be freed.',
+  nogame: 'This drawing no longer exists. Ask for a new link.',
+  busy: 'Too many drawings were made today. Try again tomorrow.',
+};
+const explain = e => ERRORS[e] || 'Something went wrong. Please try again.';
+const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+
+/* ---------- Picture ---------- */
+const tree = (x, y, s, fill, k) => h('path', {key: k, fill, transform: `translate(${x} ${y}) scale(${s})`,
+  d: 'M0-100Q10-74 30-60 22-57 14-58 24-36 46-22 34-18 22-20 36 4 62 18 0 34-62 18-36 4-22-20-34-18-46-22-24-36-14-58-22-57-30-60-10-74 0-100Z'});
+const FLAKES = Array.from({length: 20}, (_, i) => ({x: (i * 83) % 400, r: 1.6 + i % 3, d: 11 + (i * 5) % 9, t: -(i * 3.7) % 18}));
+const Forest = React.memo(() => h('svg', {viewBox: '0 0 400 460', preserveAspectRatio: 'xMidYMax slice', 'aria-hidden': true},
+  h('circle', {cx: 318, cy: 150, r: 34, fill: '#f6e3ac'}),
+  [[20, 1.5], [95, 1.9], [170, 1.4], [245, 1.8], [320, 1.5], [392, 2]].map(([x, s], i) => tree(x, 350, s, '#165540', 'a' + i)),
+  [[-6, 2], [62, 1.4], [342, 1.5], [410, 2.1]].map(([x, s], i) => tree(x, 412, s, '#1f6b50', 'b' + i)),
+  [[-6, 212], [62, 272], [342, 262], [410, 202]].map(([x, y], i) => h('circle', {key: 'c' + i, cx: x, cy: y, r: 5, fill: '#e0b04a'})),
+  FLAKES.map((f, i) => h('circle', {key: i, className: 'flake', cx: f.x, cy: 0, r: f.r, fill: '#fdf6e3', opacity: .85, style: {animationDuration: f.d + 's', animationDelay: f.t + 's'}}))));
+
+const SLIPS = [[118, 84, -16], [186, 80, 12], [152, 66, -4], [96, 92, 10], [212, 92, -12]];
+const Bowl = ({count, dropping}) => h('svg', {className: 'bowl', viewBox: '0 0 310 230', 'aria-hidden': true},
+  h('ellipse', {cx: 155, cy: 212, rx: 112, ry: 12, fill: '#dccfae'}),
+  h('ellipse', {cx: 155, cy: 100, rx: 138, ry: 25, fill: '#5d0d16'}),
+  SLIPS.slice(0, count).map(([x, y, r], i) => h('g', {key: i, className: dropping && i === count - 1 ? 'drop' : ''},
+    h('g', {transform: `translate(${x} ${y}) rotate(${r})`},
+      h('path', {d: 'M-32-22H32V24H-32Z', fill: '#fffdf6'}), h('path', {d: 'M-32 1H32V24H-32Z', fill: '#eadfc3'}),
+      h('path', {d: 'M0-17l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z', fill: '#e0b04a'})))),
+  h('path', {d: 'M17 100C20 172 74 212 155 212S290 172 293 100C280 134 30 134 17 100Z', fill: '#b3202c'}),
+  h('path', {d: 'M200 209C256 198 291 160 293 100 287 112 262 119 236 122 238 164 226 192 200 209Z', fill: '#861520'}),
+  h('path', {d: 'M17 100C30 134 280 134 293 100', fill: 'none', stroke: '#e0b04a', strokeWidth: 8, strokeLinecap: 'round'}),
+  [[72, 158], [128, 174], [186, 174], [240, 156]].map(([x, y], i) => h('g', {key: 's' + i, transform: `translate(${x} ${y})`, stroke: '#fdf6e3', strokeWidth: 3, strokeLinecap: 'round'},
+    [0, 60, 120].map(a => h('path', {key: a, d: 'M0-11V11M-4-9L0-5 4-9M-4 9L0 5 4 9', fill: 'none', transform: `rotate(${a})`})))));
+
+
+/* ---------- Screens ---------- */
+function Screen({title, children}) {
+  const ref = useRef();
+  useEffect(() => { ref.current.focus({preventScroll: true}); window.scrollTo(0, 0); }, []);
+  return h('div', {className: 'in'}, h('h1', {ref, tabIndex: -1}, title), children);
+}
+const Go = ({children, alt, ...p}) => h('button', {type: 'button', className: 'go' + (alt ? ' alt' : ''), ...p}, children);
+const Quiet = p => h('button', {type: 'button', className: 'quiet', ...p});
+const Err = ({id, children}) => h('p', {id, className: 'err', role: 'alert', hidden: !children}, children);
+const Saved = () => h('p', {className: 'ok', role: 'status'},
+  h('svg', {width: 24, height: 24, viewBox: '0 0 24 24', 'aria-hidden': true}, h('circle', {cx: 12, cy: 12, r: 12, fill: '#165540'}), h('path', {d: 'M7 12.5l3.5 3.5L17 9', fill: 'none', stroke: '#fff', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round'})),
+  'Got it! Assignment saved.');
+
+function Entry({me, busy, err, clearErr, onSave}) {
+  const [pick, setPick] = useState(''), [local, setLocal] = useState('');
+  const msg = local || err;
+  const submit = e => {
+    e.preventDefault();
+    if (!PEOPLE.includes(pick)) return setLocal('Choose the name on your slip first.');
+    if (pick === me) return setLocal(ERRORS.self);
+    onSave(pick); setPick('');
+  };
+  return h('form', {onSubmit: submit, autoComplete: 'off', noValidate: true, style: {display: 'grid', gap: 16}},
+    h('div', null,
+      h('label', {htmlFor: 'pick'}, 'Who did you draw?'),
+      h('select', {id: 'pick', value: pick, disabled: busy, autoComplete: 'off', 'aria-invalid': !!msg, 'aria-describedby': 'err', onChange: e => { setPick(e.target.value); setLocal(''); clearErr(); }},
+        h('option', {value: '', disabled: true}, 'Choose a name'),
+        PEOPLE.map(n => h('option', {key: n, value: n, disabled: n === me}, n === me ? n + ' (you)' : n)))),
+    h(Err, {id: 'err'}, msg),
+    h('p', {style: {fontSize: 16}}, 'You can’t change this after you submit.'),
+    h('button', {type: 'submit', className: 'go', disabled: busy}, busy ? 'Saving…' : 'Submit Assignment'));
+}
+
+function App() {
+  const [game, setGame] = useState(gameInLink);
+  const [st, setSt] = useState(null);          // what the server says: who joined, who we're waiting on
+  const [view, setView] = useState('main');    // main | share | options | reset
+  const [asName, setAsName] = useState(null);  // "Are you Liv?"
+  const [name, setName] = useState(null);      // revealed recipient, in memory only
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [copied, setCopied] = useState(false);
+  const lock = useRef(0), live = useRef(true);
+
+  const refresh = useCallback(async () => {
+    if (!game) return;
+    const r = await api('status', {game, token: keyFor(game), admin: store.get('admin:' + game) || ''});
+    if (live.current) setSt(old => r.error && old && !old.error && r.error === 'offline' ? old : r);
+  }, [game]);
+
+  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    const onHash = () => { setSt(null); setName(null); setView('main'); setGame(gameInLink()); };
+    const vis = () => { if (document.hidden) setName(null); else refresh(); };
+    const t = setInterval(() => { if (!document.hidden) refresh(); }, 12000);
+    addEventListener('hashchange', onHash); document.addEventListener('visibilitychange', vis);
+    return () => { clearInterval(t); removeEventListener('hashchange', onHash); document.removeEventListener('visibilitychange', vis); };
+  }, [refresh]);
+
+  // Ignores accidental double taps that would land on the next screen's button.
+  const tap = (fn, wait = 450) => () => { if (Date.now() < lock.current) return; lock.current = Date.now() + wait; fn(); };
+  const go = v => tap(() => { setErr(''); setName(null); setView(v); refresh(); });
+  async function run(action, data, done) {
+    if (busy) return;
+    setBusy(true); setErr('');
+    const r = await api(action, {game, ...data});
+    if (r.error && r.error !== 'already') setErr(explain(r.error)); else await done(r);
+    setBusy(false); lock.current = Date.now() + 450;
+  }
+
+  const create = () => { const k = newKey(); run('create', {token: k}, r => {
+    store.set('admin:' + r.game, k);
+    history.replaceState(null, '', '#' + r.game);
+    setSt(null); setView('share'); setGame(r.game);
+  }); };
+  const join = () => run('claim', {name: asName, token: keyFor(game)}, async () => { await refresh(); setAsName(null); });
+  const submit = pick => run('pick', {name: st.me, token: keyFor(game), pick}, refresh);
+  const reveal = () => run('reveal', {name: st.me, token: keyFor(game)}, r => setName(r.recipient));
+  const url = location.origin + location.pathname + '#' + game;
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setErr('Couldn’t copy. Press and hold the link to copy it.'); } };
+
+  let body, count = 0, slip = null, dropping = false, foot = null;
+  const me = st && st.me, waiting = (st && st.waiting) || [], done = 4 - waiting.length;
+
+  if (!game) {
+    count = 5;
+    body = h(Screen, {key: 'home', title: 'Secret Santa Reveal'},
+      h('p', null, 'Start a drawing, then send everyone the same link.'),
+      h(Err, null, err),
+      h(Go, {onClick: tap(create), disabled: busy}, busy ? 'One moment…' : 'Create our drawing'));
+  } else if (!st) {
+    count = 5;
+    body = h(Screen, {key: 'load', title: 'Secret Santa Reveal'}, h('p', null, 'One moment…'));
+  } else if (st.error) {
+    body = h(Screen, {key: 'bad', title: st.error === 'nogame' ? 'Drawing not found' : 'Hang tight'},
+      h('p', null, explain(st.error)), h(Go, {alt: true, onClick: tap(refresh)}, 'Try again'));
+  } else if (view === 'share') {
+    count = 5;
+    body = h(Screen, {key: 'share', title: 'Send this to everyone'},
+      h('p', null, 'All six of you use the same link. Each person taps their own name.'),
+      h('div', {className: 'link'}, url), h(Err, null, err),
+      navigator.share && h(Go, {onClick: tap(() => navigator.share({title: 'Secret Santa Reveal', url}).catch(() => {}))}, 'Share link'),
+      h(Go, {alt: !!navigator.share, onClick: copy}, copied ? 'Copied!' : 'Copy link'),
+      h(Quiet, {onClick: go('main')}, 'Continue to my turn'));
+  } else if (view === 'options') {
+    const free = st.joined.filter(n => n !== me);
+    body = h(Screen, {key: 'options', title: 'Organizer options'},
+      h(Err, null, err),
+      h(Go, {alt: true, onClick: go('share')}, 'Show the link'),
+      free.length > 0 && h('p', null, 'Did someone tap the wrong name or switch phones? Tap a name to free it.'),
+      free.length > 0 && h('div', {className: 'who'}, free.map(n => h('button', {key: n, type: 'button', disabled: busy, onClick: tap(() => run('free', {name: n, admin: store.get('admin:' + game)}, refresh))}, n))),
+      h(Quiet, {onClick: go('reset')}, 'Start the drawing over'),
+      h(Quiet, {onClick: go('main')}, 'Back'));
+  } else if (view === 'reset') {
+    body = h(Screen, {key: 'reset', title: 'Start over?'},
+      h('p', null, 'This erases every assignment for everyone. All six people will need to open the same link and join again.'),
+      h(Err, null, err),
+      h(Go, {alt: true, onClick: go('main')}, 'Keep going'),
+      h(Quiet, {disabled: busy, onClick: tap(() => run('reset', {admin: store.get('admin:' + game)}, async () => { setName(null); await refresh(); setView('main'); }))}, 'Yes, erase everything'));
+  } else if (!me && asName) {
+    count = 5;
+    body = h(Screen, {key: 'sure', title: 'Are you ' + asName + '?'},
+      h('p', null, 'This phone will be linked to your name, so only you can see your screen.'),
+      h(Err, null, err),
+      h(Go, {onClick: tap(join), disabled: busy}, busy ? 'Joining…' : 'Yes, I’m ' + asName),
+      h(Quiet, {onClick: tap(() => { setErr(''); setAsName(null); })}, 'Go back'));
+  } else if (!me) {
+    count = 5;
+    body = h(Screen, {key: 'who', title: 'Secret Santa Reveal'},
+      h('p', null, 'Let’s finish the Christmas drawing. Who are you?'),
+      h('div', {className: 'who'}, PEOPLE.map(n => { const j = st.joined.includes(n);
+        return h('button', {key: n, type: 'button', disabled: j, onClick: tap(() => { setErr(''); setAsName(n); })}, j ? n + ' (joined)' : n); })));
+  } else if (ENTRY.includes(me) && !st.sent) {
+    count = done;
+    body = h(Screen, {key: 'entry', title: me + ', you’re up!'}, h(Entry, {me, busy, err, clearErr: () => setErr(''), onSave: submit}));
+  } else if (ENTRY.includes(me)) {
+    count = waiting.length ? done : 2; dropping = waiting.length > 0;
+    body = h(Screen, {key: 'sent', title: 'You’re all set, ' + me + '!'}, h(Saved),
+      h('p', {'aria-live': 'polite'}, waiting.length ? 'Still waiting on ' + list(waiting) + '.' : 'All four picks are in. Michelle and Chris can open the link to see their names.'));
+  } else if (waiting.length) {
+    count = done;
+    body = h(Screen, {key: 'wait', title: 'Almost, ' + me + '!'},
+      h('p', {'aria-live': 'polite'}, 'Your name will be ready once everyone has entered their pick. Still waiting on ' + list(waiting) + '.'),
+      h('p', null, 'This page updates by itself, or you can come back to the same link later.'));
+  } else if (name) {
+    count = 1;
+    slip = h('div', {className: 'slip', role: 'status'}, h('p', null, 'You’re the Secret Santa for'), h('div', {className: 'name'}, name));
+    body = h(Screen, {key: 'shown', title: 'Keep it secret!'},
+      h('p', null, 'Forget later? Open the link again on this phone.'),
+      h(Go, {alt: true, onClick: tap(() => setName(null))}, 'Hide name'));
+  } else {
+    count = 2;
+    body = h(Screen, {key: 'ready', title: me + ', it’s your turn!'},
+      h('p', null, 'Make sure nobody else can see the screen.'), h(Err, null, err),
+      h(Go, {onClick: tap(reveal), disabled: busy}, 'Reveal My Secret Santa'));
+  }
+  if (game && st && st.admin && view === 'main' && !asName) foot = h('div', {className: 'foot'}, h(Quiet, {onClick: go('options')}, 'Organizer options'));
+
+  return h('div', {className: 'app'},
+    h('div', {className: 'scene'}, h(Forest), h(Bowl, {count, dropping}), slip),
+    h('main', {className: 'snow'}, body, foot));
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+}
+</script>
+</body>
+</html>
